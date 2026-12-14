@@ -4,6 +4,8 @@ const levelNames = ["", "Iniciante", "Fácil", "Intermediário", "Avançado", "E
 let selectedLevel = 1, questionNumber = 0, score = 0, correct = 0, currentQuestion = null;
 let usedTopics = [], answered = false, soundOn = false, audioContext = null;
 const totalQuestions = 5;
+const QUESTION_TIME = 20;
+let timeLeft = QUESTION_TIME, timerInterval = null;
 const keys = ["A", "B", "C", "D"];
 
 function showScreen(name) {
@@ -42,7 +44,7 @@ document.querySelectorAll(".level-card").forEach(card => {
 
 $("startButton").addEventListener("click", startGame);
 $("quitButton").addEventListener("click", () => {
-  if (confirm("Deseja sair do desafio? Seu progresso desta partida será perdido.")) showScreen("home");
+  if (confirm("Deseja sair do desafio? Seu progresso desta partida será perdido.")) { stopTimer(); showScreen("home"); }
 });
 $("retryButton").addEventListener("click", startGame);
 $("homeButton").addEventListener("click", () => showScreen("home"));
@@ -54,6 +56,7 @@ async function startGame() {
 }
 
 async function nextQuestion() {
+  stopTimer();
   answered = false;
   questionNumber++;
   $("questionCounter").textContent = `QUESTÃO ${String(questionNumber).padStart(2,"0")} / ${String(totalQuestions).padStart(2,"0")}`;
@@ -94,17 +97,55 @@ function renderQuestion(q) {
     button.addEventListener("click", () => chooseAnswer(index));
     $("answers").appendChild(button);
   });
+  startTimer();
 }
 function chooseAnswer(index) {
   if (answered || !currentQuestion) return;
+  stopTimer();
   answered = true;
+  revealAnswer(index === currentQuestion.answer, index, false);
+}
+
+function startTimer() {
+  stopTimer();
+  timeLeft = QUESTION_TIME;
+  updateTimerDisplay();
+  $("timerBox").classList.remove("warning", "expired");
+  $("timerFill").classList.remove("warning");
+  timerInterval = setInterval(() => {
+    if (answered) return stopTimer();
+    timeLeft = Math.max(0, timeLeft - 1);
+    updateTimerDisplay();
+    if (timeLeft <= 5) {
+      $("timerBox").classList.add("warning");
+      $("timerFill").classList.add("warning");
+    }
+    if (timeLeft <= 0) {
+      stopTimer();
+      answered = true;
+      $("timerBox").classList.add("expired");
+      revealAnswer(false, -1, true);
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = null;
+}
+
+function updateTimerDisplay() {
+  $("timerValue").textContent = String(timeLeft).padStart(2, "0");
+  $("timerFill").style.width = `${(timeLeft / QUESTION_TIME) * 100}%`;
+}
+
+function revealAnswer(isCorrect, selectedIndex, timedOut) {
   const buttons = [...document.querySelectorAll(".answer")];
   buttons.forEach((button, i) => {
     button.disabled = true;
     if (i === currentQuestion.answer) button.classList.add("correct");
-    else if (i === index) button.classList.add("wrong");
+    else if (i === selectedIndex) button.classList.add("wrong");
   });
-  const isCorrect = index === currentQuestion.answer;
   if (isCorrect) {
     correct++;
     score += selectedLevel * 100 + 50;
@@ -115,7 +156,8 @@ function chooseAnswer(index) {
   $("scoreLabel").textContent = `${score} PONTOS`;
   const explanation = document.createElement("div");
   explanation.className = "answer-explanation";
-  explanation.innerHTML = `<strong>${isCorrect ? "RESPOSTA CORRETA" : "NÃO FOI DESSA VEZ"}</strong><p>${escapeHtml(currentQuestion.explanation)}</p>`;
+  const heading = timedOut ? "TEMPO ESGOTADO" : isCorrect ? "RESPOSTA CORRETA" : "NÃO FOI DESSA VEZ";
+  explanation.innerHTML = `<strong>${heading}</strong><p>${escapeHtml(currentQuestion.explanation)}</p>`;
   $("answers").appendChild(explanation);
   const next = document.createElement("button");
   next.className = "primary-button next-button";
@@ -125,6 +167,7 @@ function chooseAnswer(index) {
   $("progressFill").style.width = `${(questionNumber / totalQuestions) * 100}%`;
 }
 function finishGame() {
+  stopTimer();
   const accuracy = Math.round(correct / totalQuestions * 100);
   const xp = correct * (selectedLevel * 10 + 10);
   $("finalScore").textContent = String(score).padStart(3, "0");
