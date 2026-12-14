@@ -62,6 +62,36 @@ function readBody(req) {
   });
 }
 
+function normalizeQuestion(text) {
+  return String(text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function questionSimilarity(a, b) {
+  const wordsA = new Set(normalizeQuestion(a).split(" ").filter(word => word.length > 2));
+  const wordsB = new Set(normalizeQuestion(b).split(" ").filter(word => word.length > 2));
+  if (!wordsA.size || !wordsB.size) return 0;
+
+  let intersection = 0;
+  for (const word of wordsA) if (wordsB.has(word)) intersection++;
+  return intersection / Math.max(wordsA.size, wordsB.size);
+}
+
+function isRepeatedQuestion(question, previousQuestions = []) {
+  return previousQuestions.some(previous => {
+    const oldQuestion = typeof previous === "string" ? previous : previous?.question;
+    return oldQuestion && (
+      normalizeQuestion(oldQuestion) === normalizeQuestion(question) ||
+      questionSimilarity(oldQuestion, question) >= 0.62
+    );
+  });
+}
+
 function cleanQuestion(q, level) {
   if (!q || typeof q.question !== "string" || !Array.isArray(q.options) || q.options.length !== 4) {
     throw new Error("A IA retornou uma pergunta em formato inválido.");
@@ -81,51 +111,68 @@ function cleanQuestion(q, level) {
   };
 }
 
-async function generateWithAI(level, previousTopics = []) {
+async function generateWithAI(level, previousTopics = [], previousQuestions = []) {
   const key = process.env.AI_API_KEY;
   if (!key) return null;
 
   const base = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
   const model = process.env.AI_MODEL || "gpt-4o-mini";
   const levelName = LEVELS[level];
-  const prompt = [
-    "Você é um criador de questões educativas de informática em português brasileiro.",
-    `Crie UMA pergunta original de múltipla escolha para o nível ${levelName}.`,
-    "Assuntos possíveis: hardware, software, sistemas operacionais, internet, redes, segurança digital, lógica, programação, banco de dados, algoritmos e tecnologia.",
-    "Ajuste rigorosamente a complexidade ao nível solicitado. Não use pegadinhas ambíguas.",
-    "Forneça exatamente quatro alternativas plausíveis e apenas uma correta.",
-    "Responda SOMENTE com JSON válido, sem markdown, neste formato:",
-    '{"question":"...","options":["...","...","...","..."],"answer":0,"explanation":"...","topic":"..."}',
-    previousTopics.length ? `Evite repetir estes assuntos/perguntas recentes: ${previousTopics.slice(0, 8).join("; ")}` : ""
-  ].join("\n");
 
-  const response = await fetch(`${base}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${key}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.9,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: "Gere questões educativas claras e corretas. Retorne somente JSON." },
-        { role: "user", content: prompt }
-      ]
-    }),
-    signal: AbortSignal.timeout(25000)
-  });
+  // Tenta gerar novamente se a IA produzir uma pergunta já utilizada.
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    const previousList = previousQuestions
+      .map(item => typeof item === "string" ? item : item?.question)
+      .filter(Boolean)
+      .slice(-10);
 
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`O serviço de IA respondeu com erro (${response.status}). ${detail.slice(0, 180)}`);
+    const prompt = [
+      "Você é um criador de questões educativas de informática em português brasileiro.",
+      `Crie UMA pergunta original de múltipla escolha para o nível ${levelName}.`,
+      "Assuntos possíveis: hardware, software, sistemas operacionais, internet, redes, segurança digital, lógica, programação, banco de dados, algoritmos e tecnologia.",
+      "Ajuste rigorosamente a complexidade ao nível solicitado. Não use pegadinhas ambíguas.",
+      "Forneça exatamente quatro alternativas plausíveis e apenas uma correta.",
+      "A pergunta deve testar um conceito diferente dos conceitos listados no histórico.",
+      "Não reutilize nem apenas reformule perguntas anteriores. Mude o assunto específico, o contexto e o conhecimento avaliado.",
+      previousTopics.length ? `Assuntos já utilizados: ${previousTopics.slice(-10).join("; ")}` : "",
+      previousList.length ? `PERGUNTAS QUE NÃO PODEM SER REPETIDAS:\n${previousList.map((q, i) => `${i + 1}. ${q}`).join("\n")}` : "",
+      `Esta é a tentativa ${attempt} de gerar uma pergunta inédita.`,
+      "Responda SOMENTE com JSON válido, sem markdown, neste formato:",
+      '{"question":"...","options":["...","...","..."],"answer":0,"explanation":"...","topic":"..."}'
+    ].filter(Boolean).join("\n");
+
+    const response = await fetch(`${base}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${key}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 1,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: "Gere questões educativas claras, corretas e realmente diferentes das anteriores. Retorne somente JSON." },
+          { role: "user", content: prompt }
+        ]
+      }),
+      signal: AbortSignal.timeout(25000)
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      throw new Error(`O serviço de IA respondeu com erro (${response.status}). ${detail.slice(0, 180)}`);
+    }
+
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content;
+    if (!content) throw new Error("A IA não retornou conteúdo.");
+
+    const question = cleanQuestion(JSON.parse(content), level);
+    if (!isRepeatedQuestion(question.question, previousQuestions)) return question;
   }
 
-  const data = await response.json();
-  const content = data.choices?.[0]?.message?.content;
-  if (!content) throw new Error("A IA não retornou conteúdo.");
-  return cleanQuestion(JSON.parse(content), level);
+  throw new Error("A IA tentou gerar perguntas parecidas com as anteriores. Tente novamente para receber uma pergunta diferente.");
 }
 
 const server = http.createServer(async (req, res) => {
@@ -141,12 +188,19 @@ const server = http.createServer(async (req, res) => {
       const level = Number(body.level);
       if (!LEVELS[level]) return send(res, 400, { error: "Nível inválido." });
 
-      const aiQuestion = await generateWithAI(level, Array.isArray(body.previousTopics) ? body.previousTopics : []);
+      const previousTopics = Array.isArray(body.previousTopics) ? body.previousTopics.slice(0, 20) : [];
+      const previousQuestions = Array.isArray(body.previousQuestions) ? body.previousQuestions.slice(-10) : [];
+
+      const aiQuestion = await generateWithAI(level, previousTopics, previousQuestions);
       if (aiQuestion) return send(res, 200, aiQuestion);
 
       const list = fallbackQuestions[level];
-      const index = Math.floor(Math.random() * list.length);
-      return send(res, 200, { ...list[index], level: LEVELS[level], source: "demo" });
+      const available = list.filter(item => !isRepeatedQuestion(item.question, previousQuestions));
+      if (!available.length) {
+        return send(res, 409, { error: "As perguntas de demonstração deste nível já foram utilizadas nesta partida. Configure a IA para ter mais variedade." });
+      }
+      const index = Math.floor(Math.random() * available.length);
+      return send(res, 200, { ...available[index], level: LEVELS[level], source: "demo" });
     } catch (error) {
       console.error("Erro ao gerar pergunta:", error.message);
       return send(res, 502, { error: "Não foi possível gerar uma pergunta agora.", detail: error.message });
