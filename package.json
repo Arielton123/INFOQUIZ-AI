@@ -1,0 +1,12 @@
+{
+  "name": "infoquiz-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Quiz de informática com perguntas geradas por IA",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

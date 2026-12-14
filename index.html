@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080808">
+  <meta name="description" content="INFOQUIZ AI — desafie seus conhecimentos em informática.">
+  <title>INFOQUIZ AI — Desafie sua mente</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="noise"></div>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="INFOQUIZ AI início">
+      <span class="brand-mark"><span></span><span></span><span></span></span>
+      <span>INFOQUIZ<span class="brand-ai">.AI</span></span>
+    </a>
+    <div class="top-actions">
+      <span class="status"><i></i> SISTEMA ONLINE</span>
+      <button class="icon-button" id="soundToggle" aria-label="Ativar ou desativar sons" title="Som">♫</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" id="homeScreen">
+      <div class="eyebrow"><span class="eyebrow-line"></span> KNOWLEDGE ENGINE <span class="eyebrow-line"></span></div>
+      <h1>O conhecimento<br>é o seu <span class="outline-word">poder.</span></h1>
+      <p class="hero-copy">Teste seus limites. Evolua a cada resposta.<br>Uma nova experiência de informática, impulsionada por IA.</p>
+      <div class="hero-stats">
+        <div><strong>05</strong><span>NÍVEIS</span></div><b></b>
+        <div><strong>∞</strong><span>POSSIBILIDADES</span></div><b></b>
+        <div><strong>AI</strong><span>QUESTÕES DINÂMICAS</span></div>
+      </div>
+      <div class="level-heading"><div><span class="section-kicker">ESCOLHA SUA JORNADA</span><h2>Selecione a dificuldade</h2></div><span class="level-count">01 — 05</span></div>
+      <div class="levels" id="levels">
+        <button class="level-card selected" data-level="1"><span class="level-number">01</span><span class="level-icon">◌</span><span class="level-name">Iniciante</span><span class="level-desc">O primeiro passo</span><span class="level-arrow">↗</span></button>
+        <button class="level-card" data-level="2"><span class="level-number">02</span><span class="level-icon">⌁</span><span class="level-name">Fácil</span><span class="level-desc">Construindo a base</span><span class="level-arrow">↗</span></button>
+        <button class="level-card" data-level="3"><span class="level-number">03</span><span class="level-icon">⌘</span><span class="level-name">Intermediário</span><span class="level-desc">Hora de pensar</span><span class="level-arrow">↗</span></button>
+        <button class="level-card" data-level="4"><span class="level-number">04</span><span class="level-icon">⟁</span><span class="level-name">Avançado</span><span class="level-desc">Desafie sua lógica</span><span class="level-arrow">↗</span></button>
+        <button class="level-card" data-level="5"><span class="level-number">05</span><span class="level-icon">✳</span><span class="level-name">Especialista</span><span class="level-desc">Domínio absoluto</span><span class="level-arrow">↗</span></button>
+      </div>
+      <div class="start-row"><div class="start-note"><span class="spark">✦</span><span>Questões criadas dinamicamente<br><small>com inteligência artificial</small></span></div><button class="primary-button" id="startButton">INICIAR DESAFIO <span>→</span></button></div>
+      <div class="bottom-meta"><span>INFOQUIZ AI <i>©</i> 2026</span><span>BUILT TO CHALLENGE YOUR MIND</span></div>
+    </section>
+
+    <section class="quiz-screen hidden" id="quizScreen">
+      <div class="quiz-topline"><button class="back-button" id="quitButton">← <span>SAIR DO DESAFIO</span></button><span class="quiz-mode"><i></i> DESAFIO EM ANDAMENTO</span></div>
+      <div class="quiz-progress-area">
+        <div class="quiz-meta"><span id="quizLevel">NÍVEL 01 · INICIANTE</span><span id="questionCounter">QUESTÃO 01 / 05</span></div>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <div class="quiz-card" id="quizCard">
+        <div class="question-top"><span class="question-tag"><i></i> <span id="topicLabel">INFORMÁTICA</span></span><span class="question-index" id="questionIndex">Q. 01</span></div>
+        <div class="question-content">
+          <div class="ai-label"><span class="ai-orb">✦</span> AI QUESTION GENERATOR</div>
+          <h2 id="questionText">Preparando seu desafio...</h2>
+          <div class="answers" id="answers"></div>
+        </div>
+        <div class="question-footer"><span><span class="keyboard-hint">1—4</span> selecione uma alternativa</span><span id="questionSource">GERADO POR IA</span></div>
+      </div>
+      <div class="quiz-bottom"><span id="scoreLabel">0 PONTOS</span><span>CONCENTRE-SE. CADA RESPOSTA CONTA.</span></div>
+    </section>
+
+    <section class="result-screen hidden" id="resultScreen">
+      <div class="result-glow"></div>
+      <div class="result-icon" id="resultIcon">✦</div>
+      <div class="eyebrow"><span class="eyebrow-line"></span> DESAFIO CONCLUÍDO <span class="eyebrow-line"></span></div>
+      <h1 id="resultTitle">Muito bem.</h1>
+      <p class="result-copy" id="resultCopy">Você concluiu esta etapa.</p>
+      <div class="result-score"><strong id="finalScore">000</strong><span>PONTOS</span></div>
+      <div class="result-stats">
+        <div><strong id="correctCount">0/5</strong><span>ACERTOS</span></div>
+        <div><strong id="accuracy">0%</strong><span>PRECISÃO</span></div>
+        <div><strong id="xpEarned">+0</strong><span>XP GANHO</span></div>
+      </div>
+      <div class="result-actions"><button class="primary-button" id="retryButton">JOGAR NOVAMENTE <span>↻</span></button><button class="secondary-button" id="homeButton">VOLTAR AO INÍCIO</button></div>
+      <p class="result-footnote">Continue praticando para dominar todos os níveis.</p>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="confetti-layer" id="confettiLayer"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
