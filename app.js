@@ -2,7 +2,8 @@ const $ = id => document.getElementById(id);
 const screens = { home: $("homeScreen"), quiz: $("quizScreen"), result: $("resultScreen") };
 const levelNames = ["", "Iniciante", "Fácil", "Intermediário", "Avançado", "Especialista"];
 let selectedLevel = 1, questionNumber = 0, score = 0, correct = 0, currentQuestion = null;
-let usedTopics = [], answered = false, soundOn = false, audioContext = null;
+let usedTopics = [], questionHistory = [], answered = false, soundOn = false, audioContext = null;
+let currentLevel = 1, correctStreak = 0, wrongStreak = 0;
 const totalQuestions = 5;
 const QUESTION_TIME = 20;
 let timeLeft = QUESTION_TIME, timerInterval = null;
@@ -50,7 +51,8 @@ $("retryButton").addEventListener("click", startGame);
 $("homeButton").addEventListener("click", () => showScreen("home"));
 
 async function startGame() {
-  questionNumber = 0; score = 0; correct = 0; usedTopics = [];
+  questionNumber = 0; score = 0; correct = 0; usedTopics = []; questionHistory = [];
+  currentLevel = selectedLevel; correctStreak = 0; wrongStreak = 0;
   showScreen("quiz");
   await nextQuestion();
 }
@@ -61,7 +63,7 @@ async function nextQuestion() {
   questionNumber++;
   $("questionCounter").textContent = `QUESTÃO ${String(questionNumber).padStart(2,"0")} / ${String(totalQuestions).padStart(2,"0")}`;
   $("questionIndex").textContent = `Q. ${String(questionNumber).padStart(2,"0")}`;
-  $("quizLevel").textContent = `NÍVEL 0${selectedLevel} · ${levelNames[selectedLevel].toUpperCase()}`;
+  $("quizLevel").textContent = `NÍVEL 0${currentLevel} · ${levelNames[currentLevel].toUpperCase()}`;
   $("progressFill").style.width = `${((questionNumber - 1) / totalQuestions) * 100}%`;
   $("questionText").textContent = "A inteligência artificial está preparando sua pergunta...";
   $("topicLabel").textContent = "GERANDO DESAFIO";
@@ -71,12 +73,17 @@ async function nextQuestion() {
   try {
     const response = await fetch("/api/question", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ level: selectedLevel, previousTopics: usedTopics })
+      body: JSON.stringify({
+        level: currentLevel,
+        previousTopics: usedTopics,
+        previousQuestions: questionHistory
+      })
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Falha ao gerar pergunta.");
     currentQuestion = data;
     usedTopics.push(data.topic || "Informática");
+    questionHistory.push({ question: data.question, topic: data.topic || "Informática", level: currentLevel });
     renderQuestion(data);
   } catch (error) {
     $("questionText").textContent = "Não foi possível carregar a pergunta.";
@@ -148,9 +155,23 @@ function revealAnswer(isCorrect, selectedIndex, timedOut) {
   });
   if (isCorrect) {
     correct++;
-    score += selectedLevel * 100 + 50;
+    score += currentLevel * 100 + 50;
+    correctStreak++;
+    wrongStreak = 0;
+    if (correctStreak >= 2 && currentLevel < 5) {
+      currentLevel++;
+      correctStreak = 0;
+      toast(`Nível aumentado: ${levelNames[currentLevel]}`);
+    }
     playTone(760, .16);
   } else {
+    correctStreak = 0;
+    wrongStreak++;
+    if (wrongStreak >= 2 && currentLevel > 1) {
+      currentLevel--;
+      wrongStreak = 0;
+      toast(`Nível ajustado: ${levelNames[currentLevel]}`);
+    }
     playTone(180, .18, "triangle");
   }
   $("scoreLabel").textContent = `${score} PONTOS`;
