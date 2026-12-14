@@ -45,6 +45,18 @@
         <button class="level-card" data-level="5"><span class="level-number">05</span><span class="level-icon">✳</span><span class="level-name">Especialista</span><span class="level-desc">Domínio absoluto</span><span class="level-arrow">↗</span></button>
       </div>
       <div class="start-row"><div class="start-note"><span class="spark">✦</span><span>Questões criadas dinamicamente<br><small>com inteligência artificial</small></span></div><button class="primary-button" id="startButton">INICIAR DESAFIO <span>→</span></button></div>
+      <section class="progress-hub" aria-label="Seu progresso">
+        <div class="hub-heading"><div><span class="section-kicker">SEU DESEMPENHO</span><h2>Progresso e conquistas</h2></div><span class="hub-caption">SALVO NESTE DISPOSITIVO</span></div>
+        <div class="hub-stats">
+          <article><strong id="totalGames">0</strong><span>PARTIDAS</span></article>
+          <article><strong id="totalPoints">0</strong><span>PONTOS TOTAIS</span></article>
+          <article><strong id="totalAccuracy">0%</strong><span>PRECISÃO MÉDIA</span></article>
+        </div>
+        <div class="hub-lower">
+          <div class="hub-panel"><h3>Conquistas</h3><div id="achievementList" class="achievement-list"><span class="empty-state">Suas conquistas aparecerão aqui.</span></div></div>
+          <div class="hub-panel"><h3>Partidas recentes</h3><div id="historyList" class="history-list"><span class="empty-state">Você ainda não concluiu nenhuma partida.</span></div></div>
+        </div>
+      </section>
       <div class="bottom-meta"><span>INFOQUIZ AI <i>©</i> 2026</span><span>BUILT TO CHALLENGE YOUR MIND</span></div>
     </section>
 
@@ -83,6 +95,18 @@
       <p class="result-footnote">Continue praticando para dominar todos os níveis.</p>
     </section>
   </main>
+  <div class="confirm-overlay hidden" id="quitModal" role="dialog" aria-modal="true" aria-labelledby="quitModalTitle" aria-describedby="quitModalText">
+    <div class="confirm-dialog">
+      <div class="confirm-symbol" aria-hidden="true">!</div>
+      <span class="confirm-kicker">CONFIRMAÇÃO NECESSÁRIA</span>
+      <h2 id="quitModalTitle">Sair desta partida?</h2>
+      <p id="quitModalText">Seu progresso desta partida será perdido. Essa ação não poderá ser desfeita.</p>
+      <div class="confirm-actions">
+        <button class="secondary-button" id="cancelQuitButton" type="button">CONTINUAR JOGANDO</button>
+        <button class="danger-button" id="confirmQuitButton" type="button">SAIR DA PARTIDA</button>
+      </div>
+    </div>
+  </div>
   <div class="toast" id="toast" role="status"></div>
   <div class="confetti-layer" id="confettiLayer"></div>
   <script src="/app.js"></script>

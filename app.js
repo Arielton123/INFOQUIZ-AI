@@ -4,6 +4,15 @@ const levelNames = ["", "Iniciante", "Fácil", "Intermediário", "Avançado", "E
 let selectedLevel = 1, questionNumber = 0, score = 0, correct = 0, currentQuestion = null;
 let usedTopics = [], questionHistory = [], answered = false, soundOn = false, audioContext = null;
 let currentLevel = 1, correctStreak = 0, wrongStreak = 0;
+let gameActive = false;
+const STORAGE_KEY = "infoquiz-ai-progress-v1";
+const achievementDefinitions = [
+  { id: "first", title: "Primeiro desafio", detail: "Conclua sua primeira partida.", test: data => data.games >= 1 },
+  { id: "five", title: "Persistência", detail: "Conclua 5 partidas.", test: data => data.games >= 5 },
+  { id: "perfect", title: "Precisão máxima", detail: "Consiga 100% de acertos em uma partida.", test: data => data.perfect >= 1 },
+  { id: "expert", title: "Mente especialista", detail: "Comece uma partida no nível Especialista.", test: data => data.expert >= 1 },
+  { id: "points", title: "Colecionador de pontos", detail: "Acumule 2.000 pontos.", test: data => data.points >= 2000 }
+];
 const totalQuestions = 5;
 const QUESTION_TIME = 20;
 let timeLeft = QUESTION_TIME, timerInterval = null;
@@ -44,15 +53,37 @@ document.querySelectorAll(".level-card").forEach(card => {
 });
 
 $("startButton").addEventListener("click", startGame);
-$("quitButton").addEventListener("click", () => {
-  if (confirm("Deseja sair do desafio? Seu progresso desta partida será perdido.")) { stopTimer(); showScreen("home"); }
+const quitModal = $("quitModal");
+function openQuitConfirmation() {
+  quitModal.classList.remove("hidden");
+  document.body.classList.add("modal-open");
+  $("cancelQuitButton").focus();
+}
+function closeQuitConfirmation() {
+  quitModal.classList.add("hidden");
+  document.body.classList.remove("modal-open");
+  $("quitButton").focus();
+}
+$("quitButton").addEventListener("click", openQuitConfirmation);
+$("cancelQuitButton").addEventListener("click", closeQuitConfirmation);
+quitModal.addEventListener("click", event => { if (event.target === quitModal) closeQuitConfirmation(); });
+$("confirmQuitButton").addEventListener("click", () => {
+  stopTimer(); gameActive = false; closeQuitConfirmation(); showScreen("home");
+  toast("Partida encerrada. Seu histórico anterior foi preservado.");
+});
+document.addEventListener("keydown", event => {
+  if (!quitModal.classList.contains("hidden") && event.key === "Escape") closeQuitConfirmation();
+});
+window.addEventListener("beforeunload", event => {
+  if (!gameActive || screens.quiz.classList.contains("hidden")) return;
+  event.preventDefault(); event.returnValue = "";
 });
 $("retryButton").addEventListener("click", startGame);
 $("homeButton").addEventListener("click", () => showScreen("home"));
 
 async function startGame() {
   questionNumber = 0; score = 0; correct = 0; usedTopics = []; questionHistory = [];
-  currentLevel = selectedLevel; correctStreak = 0; wrongStreak = 0;
+  currentLevel = selectedLevel; correctStreak = 0; wrongStreak = 0; gameActive = true;
   showScreen("quiz");
   await nextQuestion();
 }
@@ -188,9 +219,10 @@ function revealAnswer(isCorrect, selectedIndex, timedOut) {
   $("progressFill").style.width = `${(questionNumber / totalQuestions) * 100}%`;
 }
 function finishGame() {
-  stopTimer();
+  stopTimer(); gameActive = false;
   const accuracy = Math.round(correct / totalQuestions * 100);
   const xp = correct * (selectedLevel * 10 + 10);
+  saveCompletedGame({ score, correct, accuracy, xp, level: selectedLevel, date: new Date().toISOString() });
   $("finalScore").textContent = String(score).padStart(3, "0");
   $("correctCount").textContent = `${correct}/${totalQuestions}`;
   $("accuracy").textContent = `${accuracy}%`;
@@ -202,6 +234,39 @@ function finishGame() {
   playTone(accuracy >= 60 ? 720 : 400, .3);
   launchConfetti(accuracy >= 60 ? 110 : 45);
 }
+function readProgress() {
+  try {
+    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return { games: Number(value.games) || 0, points: Number(value.points) || 0, correct: Number(value.correct) || 0,
+      questions: Number(value.questions) || 0, perfect: Number(value.perfect) || 0, expert: Number(value.expert) || 0,
+      history: Array.isArray(value.history) ? value.history.slice(0, 8) : [] };
+  } catch { return { games: 0, points: 0, correct: 0, questions: 0, perfect: 0, expert: 0, history: [] }; }
+}
+function saveCompletedGame(game) {
+  const data = readProgress();
+  data.games++; data.points += game.score; data.correct += game.correct; data.questions += totalQuestions;
+  if (game.accuracy === 100) data.perfect++;
+  if (game.level === 5) data.expert++;
+  data.history.unshift(game); data.history = data.history.slice(0, 8);
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+  catch { toast("Não foi possível salvar o histórico neste navegador."); }
+  renderProgress();
+}
+function renderProgress() {
+  const data = readProgress();
+  $("totalGames").textContent = data.games;
+  $("totalPoints").textContent = data.points.toLocaleString("pt-BR");
+  $("totalAccuracy").textContent = data.questions ? `${Math.round(data.correct / data.questions * 100)}%` : "0%";
+  const unlocked = achievementDefinitions.filter(item => item.test(data));
+  $("achievementList").innerHTML = unlocked.length
+    ? unlocked.map(item => `<div class="achievement-item"><span class="achievement-check">✓</span><span><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(item.detail)}</small></span></div>`).join("")
+    : '<span class="empty-state">Conclua partidas para desbloquear medalhas.</span>';
+  $("historyList").innerHTML = data.history.length
+    ? data.history.map(item => `<div class="history-item"><span><strong>${escapeHtml(levelNames[item.level] || "Desafio")}</strong><small>${new Date(item.date).toLocaleDateString("pt-BR")}</small></span><b>${item.score.toLocaleString("pt-BR")} pts</b><em>${item.accuracy}%</em></div>`).join("")
+    : '<span class="empty-state">Você ainda não concluiu nenhuma partida.</span>';
+}
+renderProgress();
+
 function launchConfetti(amount) {
   const layer = $("confettiLayer"); layer.innerHTML = "";
   for (let i = 0; i < amount; i++) {
@@ -219,7 +284,7 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[char]));
 }
 document.addEventListener("keydown", event => {
-  if (screens.quiz.classList.contains("hidden") || answered) return;
+  if (!quitModal.classList.contains("hidden") || screens.quiz.classList.contains("hidden") || answered) return;
   const index = Number(event.key) - 1;
   if (index >= 0 && index < 4) document.querySelectorAll(".answer")[index]?.click();
 });
